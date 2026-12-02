@@ -1,0 +1,53 @@
+import pandas as pd
+from pathlib import Path
+
+# Configuration is supplied by the desktop controller using --configfile.
+required = ["samples", "outdir", "threads", "ref_mmi", "tools"]
+missing = [key for key in required if key not in config]
+if missing:
+    raise ValueError(f"Missing configuration keys: {missing}")
+
+samples = pd.read_csv(config["samples"], sep="\t", dtype=str).set_index("sample", drop=False)
+if samples.empty:
+    raise ValueError("Sample sheet contains no samples")
+if samples.index.has_duplicates:
+    raise ValueError("Sample names must be unique")
+if "fastq" not in samples.columns:
+    raise ValueError("Sample sheet must contain a 'fastq' column")
+
+OUT = str(config["outdir"])
+THREADS = int(config["threads"])
+MINIMAP2 = config["tools"]["minimap2"]
+SAMTOOLS = config["tools"]["samtools"]
+REF_MMI = config["ref_mmi"]
+
+def get_fastq(wc):
+    return samples.loc[wc.sample, "fastq"]
+
+rule all:
+    input:
+        expand(OUT + "/{sample}/{sample}_aligned.bam", sample=samples.index)
+
+rule map_reads:
+    input:
+        fq=get_fastq
+    output:
+        bam=OUT + "/{sample}/{sample}_aligned.bam"
+    params:
+        mmi=REF_MMI,
+        minimap2=MINIMAP2,
+        samtools=SAMTOOLS
+    threads:
+        THREADS
+    log:
+        OUT + "/{sample}/logs/minimap2.log"
+    message:
+        "Read mapping: {wildcards.sample}"
+    shell:
+        r"""
+        set -euo pipefail
+        mkdir -p "$(dirname {log:q})" "$(dirname {output.bam:q})"
+        {params.minimap2:q} -y -ax map-ont -t {threads} \
+            {params.mmi:q} {input.fq:q} 2> {log:q} |
+        {params.samtools:q} sort -@ 1 -o {output.bam:q} -
+        """

@@ -1,0 +1,12 @@
+# Copy this file to app_config.yaml and update paths.
+# All paths must be Linux paths inside WSL.
+
+snakemake: /opt/pgx/environment/snakemake/bin/snakemake
+
+tools:
+  minimap2: /opt/pgx/environment/mapping/bin/minimap2
+  samtools: /opt/pgx/environment/mapping/bin/samtools
+
+defaults:
+  threads: 8
+  output_root: /data/pgx/results
